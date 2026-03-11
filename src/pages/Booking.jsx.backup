@@ -1,0 +1,435 @@
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MapPin, Scissors, Calendar as CalendarIcon, Clock, CheckCircle, ChevronRight, ChevronLeft } from 'lucide-react';
+
+// The Master Schedule
+const ROUTE_SCHEDULE = [
+    // MONDAY
+    { id: 'm1', dayOfWeek: 1, timeFrame: '9:00 AM - 11:30 AM', location: 'Cedarbridge Corporate Park', zone: 'Lakewood Offices', slots: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM'] },
+    { id: 'm2', dayOfWeek: 1, timeFrame: '12:00 PM - 2:30 PM', location: 'Prospect Park (Industrial)', zone: 'Lakewood Offices', slots: ['12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM'] },
+    { id: 'm3', dayOfWeek: 1, timeFrame: '3:00 PM - 5:30 PM', location: 'BMG Area (7th & Forest)', zone: 'Lakewood Kollel', slots: ['03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM'] },
+    { id: 'm4', dayOfWeek: 1, timeFrame: '6:30 PM - 10:00 PM', location: 'Harmony Rd Area', zone: 'Jackson Residential', slots: ['06:30 PM', '07:00 PM', '08:00 PM', '08:30 PM'] },
+
+    // TUESDAY
+    { id: 't1', dayOfWeek: 2, timeFrame: '9:00 AM - 11:30 AM', location: 'Avenue of the States', zone: 'Lakewood Offices', slots: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM'] },
+    { id: 't2', dayOfWeek: 2, timeFrame: '12:00 PM - 2:30 PM', location: 'Pine River Village', zone: 'Lakewood Residential', slots: ['12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM'] },
+    { id: 't3', dayOfWeek: 2, timeFrame: '3:00 PM - 5:30 PM', location: 'Oak Street (Yeshivas)', zone: 'Lakewood Schools', slots: ['03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM'] },
+    { id: 't4', dayOfWeek: 2, timeFrame: '6:30 PM - 10:00 PM', location: 'North Bay Ave Area', zone: 'Toms River Residential', slots: ['06:30 PM', '07:00 PM', '08:00 PM', '08:30 PM'] },
+
+    // WEDNESDAY
+    { id: 'w1', dayOfWeek: 3, timeFrame: '9:00 AM - 11:30 AM', location: 'Swarthmore Ave / Industrial Hub', zone: 'Lakewood Industrial', slots: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM'] },
+    { id: 'w2', dayOfWeek: 3, timeFrame: '12:00 PM - 2:30 PM', location: 'Coventry Area', zone: 'Lakewood Residential', slots: ['12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM'] },
+    { id: 'w3', dayOfWeek: 3, timeFrame: '3:00 PM - 5:30 PM', location: 'BMG Area (9th & Clifton)', zone: 'Lakewood Kollel', slots: ['03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM'] },
+    { id: 'w4', dayOfWeek: 3, timeFrame: '6:30 PM - 10:00 PM', location: 'Manchester Developments', zone: 'Manchester Residential', slots: ['06:30 PM', '07:00 PM', '08:00 PM', '08:30 PM'] },
+
+    // THURSDAY
+    { id: 'th1', dayOfWeek: 4, timeFrame: '9:00 AM - 11:30 AM', location: 'Downtown Lakewood', zone: 'Lakewood Central', slots: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM'] },
+    { id: 'th2', dayOfWeek: 4, timeFrame: '12:00 PM - 2:30 PM', location: 'Chestnut Area', zone: 'Lakewood Residential', slots: ['12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM'] },
+    { id: 'th3', dayOfWeek: 4, timeFrame: '3:00 PM - 5:30 PM', location: 'Gourmet Glatt Plaza', zone: 'Lakewood Retail', slots: ['03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM'] },
+    { id: 'th4', dayOfWeek: 4, timeFrame: '6:30 PM - 11:00 PM', location: 'Westgate Central Plaza', zone: 'Lakewood Pre-Shabbos', slots: ['06:30 PM', '07:30 PM', '08:30 PM', '09:30 PM', '10:30 PM'] },
+
+    // FRIDAY
+    { id: 'f1', dayOfWeek: 5, timeFrame: '8:00 AM - 10:30 AM', location: 'NPGS Plaza', zone: 'Lakewood Retail', slots: ['08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM', '10:00 AM'] },
+    { id: 'f2', dayOfWeek: 5, timeFrame: '11:00 AM - 2:30 PM', location: 'Gourmet Glatt South', zone: 'Lakewood Retail', slots: ['11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM'] },
+
+    // SUNDAY
+    { id: 's1', dayOfWeek: 0, timeFrame: '9:00 AM - 12:30 PM', location: 'Toms River Center', zone: 'Toms River Hub', slots: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM'] },
+    { id: 's2', dayOfWeek: 0, timeFrame: '1:30 PM - 4:30 PM', location: 'Brookwood / County Line', zone: 'Jackson Hub', slots: ['01:30 PM', '02:00 PM', '02:30 PM', '03:00 PM'] },
+    { id: 's3', dayOfWeek: 0, timeFrame: '5:30 PM - 9:00 PM', location: 'Oak and Vine Area', zone: 'Lakewood Residential', slots: ['05:30 PM', '06:00 PM', '06:30 PM', '07:00 PM'] },
+];
+
+const SERVICES = [
+    { id: 'haircut', name: 'The Executive Cut', price: 60, duration: '30m' },
+    { id: 'beard', name: 'Beard Sculpting', price: 40, duration: '15m' },
+    { id: 'combo', name: 'The Executive Combo', price: 90, duration: '45m' },
+];
+
+// Helper to get the next N upcoming instances of a specific day of the week
+const getUpcomingDatesForDayOfWeek = (targetDayOfWeek, count = 3) => {
+    const dates = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    for (let i = 0; i < 30; i++) { // Check next 30 days
+        const d = new Date(today);
+        d.setDate(today.getDate() + i);
+        if (d.getDay() === targetDayOfWeek) {
+            dates.push({
+                id: d.toISOString(),
+                fullDateStr: d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
+                shortDateStr: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+                dayOfWeek: d.getDay(),
+                dateObj: d
+            });
+            if (dates.length === count) break;
+        }
+    }
+    return dates;
+};
+
+export default function Booking() {
+    const navigate = useNavigate();
+    const [step, setStep] = useState(1);
+
+    const [formData, setFormData] = useState({
+        locationGroup: null,
+        selectedDate: null, // The specific generated date object they chose
+        time: null,
+        service: null,
+        name: '',
+        phone: ''
+    });
+
+    // Group the raw schedule into unique Locations
+    const uniqueLocations = useMemo(() => {
+        const map = new Map();
+        ROUTE_SCHEDULE.forEach(route => {
+            if (!map.has(route.location)) {
+                map.set(route.location, {
+                    name: route.location,
+                    zone: route.zone,
+                    scheduleEntries: []
+                });
+            }
+            map.get(route.location).scheduleEntries.push(route);
+        });
+        return Array.from(map.values());
+    }, []);
+
+    const handleLocationSelect = (loc) => {
+        setFormData({ ...formData, locationGroup: loc, selectedDate: null, time: null });
+        setStep(2); // Auto advance to date/time selection
+    };
+
+    const handleDateSelect = (dateObj) => {
+        setFormData({ ...formData, selectedDate: dateObj, time: null });
+    };
+
+    const handleTimeSelect = (time) => {
+        setFormData({ ...formData, time });
+    };
+
+    const handleNext = () => setStep(s => s + 1);
+    const handleBack = () => setStep(s => s - 1);
+
+    const handleSubmit = () => {
+        console.log('Booking Submitted:', formData);
+        navigate('/success');
+    };
+
+    return (
+        <div className="container" style={{ padding: '3rem 1rem', maxWidth: '700px', minHeight: '100vh' }}>
+
+            <header style={{ marginBottom: '2.5rem', textAlign: 'left' }}>
+                <h1 style={{ fontSize: '2rem', marginBottom: '0.5rem', color: 'var(--color-primary)' }}>Book Appointment</h1>
+                <p className="text-muted">Efficient, reliable, and entirely on your schedule.</p>
+            </header>
+
+            {/* PROGRESS INDICATOR */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '3rem' }}>
+                {[1, 2, 3, 4].map(num => (
+                    <div key={num} style={{
+                        height: '6px',
+                        flex: 1,
+                        background: step >= num ? 'var(--color-primary)' : 'var(--color-border)',
+                        borderRadius: '3px',
+                        transition: 'background 0.3s ease'
+                    }} />
+                ))}
+            </div>
+
+            <div className="card fade-in" style={{ padding: '2rem' }}>
+
+                {/* STEP 1: CHOOSE ANCHOR LOCATION */}
+                {step === 1 && (
+                    <div className="fade-in">
+                        <h2 className="mb-2" style={{ fontSize: '1.25rem' }}>1. Select Your Anchor</h2>
+                        <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.5rem', fontSize: '0.95rem' }}>
+                            Choose the location most convenient for you, and we'll show you our upcoming dates there.
+                        </p>
+
+                        <div style={{ display: 'grid', gap: '12px' }}>
+                            {uniqueLocations.map(loc => (
+                                <button
+                                    key={loc.name}
+                                    className={`location-card ${formData.locationGroup?.name === loc.name ? 'active' : ''}`}
+                                    onClick={() => handleLocationSelect(loc)}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                        <div style={{ textAlign: 'left' }}>
+                                            <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--color-primary)', marginBottom: '4px' }}>{loc.name}</div>
+                                            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                <MapPin size={14} /> {loc.zone}
+                                            </div>
+                                        </div>
+                                        <ChevronRight size={20} style={{ color: 'var(--color-text-muted)' }} />
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+
+                {/* STEP 2: DATE & TIME (FOR THE SELECTED LOCATION) */}
+                {step === 2 && formData.locationGroup && (
+                    <div className="fade-in">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--color-border)' }}>
+                            <button onClick={() => setStep(1)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', display: 'flex' }}>
+                                <ChevronLeft size={20} />
+                            </button>
+                            <div>
+                                <h2 style={{ fontSize: '1.25rem', margin: 0 }}>2. Select Date & Time</h2>
+                                <p style={{ color: 'var(--color-text-muted)', margin: 0, fontSize: '0.9rem' }}>At {formData.locationGroup.name}</p>
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                            {/* We iterate over the schedule entries for this specific location (e.g. usually just 1, maybe 2) */}
+                            {formData.locationGroup.scheduleEntries.map(entry => {
+                                // For each entry, get the next 3 upcoming dates for that day of the week
+                                const upcomingDates = getUpcomingDatesForDayOfWeek(entry.dayOfWeek, 3);
+
+                                return (
+                                    <div key={entry.id}>
+                                        <h3 style={{ fontSize: '1rem', color: 'var(--color-text-muted)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                            <Clock size={16} /> Schedule: {entry.timeFrame}
+                                        </h3>
+
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                                            {upcomingDates.map(dateObj => {
+                                                const isSelected = formData.selectedDate?.id === dateObj.id;
+                                                return (
+                                                    <div key={dateObj.id} style={{ border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}`, borderRadius: '8px', overflow: 'hidden' }}>
+
+                                                        {/* Date Header: Clickable to select */}
+                                                        <button
+                                                            style={{
+                                                                width: '100%', padding: '12px', textAlign: 'center', border: 'none', cursor: 'pointer',
+                                                                background: isSelected ? 'var(--color-primary)' : '#F7FAFC',
+                                                                color: isSelected ? 'white' : 'var(--color-primary)',
+                                                                borderBottom: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                                                fontWeight: 600, fontSize: '0.95rem'
+                                                            }}
+                                                            onClick={() => handleDateSelect(dateObj)}
+                                                        >
+                                                            {dateObj.shortDateStr}
+                                                        </button>
+
+                                                        {/* Time Slots: Only show if this date is selected */}
+                                                        {isSelected && (
+                                                            <div className="fade-in" style={{ padding: '12px', background: 'white' }}>
+                                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+                                                                    {entry.slots.map(time => (
+                                                                        <button
+                                                                            key={time}
+                                                                            className={`time-pill ${formData.time === time ? 'active' : ''}`}
+                                                                            onClick={() => handleTimeSelect(time)}
+                                                                        >
+                                                                            {time}
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '1.5rem' }}>
+                            <button className="btn-secondary" onClick={() => setStep(1)}>Change Location</button>
+                            <button className="btn-primary" disabled={!formData.time || !formData.selectedDate} onClick={handleNext}>
+                                Continue to Service <ChevronRight size={18} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+
+                {/* STEP 3: SERVICE */}
+                {step === 3 && (
+                    <div className="fade-in">
+                        <h2 className="mb-4" style={{ fontSize: '1.25rem' }}>3. Select Service</h2>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            {SERVICES.map(s => (
+                                <button
+                                    key={s.id}
+                                    className={`service-card ${formData.service?.id === s.id ? 'active' : ''}`}
+                                    onClick={() => setFormData({ ...formData, service: s })}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '4px' }}>
+                                        <span style={{ fontWeight: 600, fontSize: '1.1rem' }}>{s.name}</span>
+                                        <span style={{ fontWeight: 700, color: 'var(--color-primary)' }}>${s.price}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
+                                        <Clock size={14} /> {s.duration}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+
+                        <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '1.5rem' }}>
+                            <button className="btn-secondary" onClick={handleBack}><ChevronLeft size={18} /> Back</button>
+                            <button className="btn-primary" disabled={!formData.service} onClick={handleNext}>
+                                Continue to Details <ChevronRight size={18} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+
+                {/* STEP 4: DETAILS & CONFIRMATION */}
+                {step === 4 && (
+                    <div className="fade-in">
+                        <h2 className="mb-4" style={{ fontSize: '1.25rem' }}>4. Final Details</h2>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2.5rem' }}>
+                            <div className="form-group">
+                                <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.9rem' }}>Full Name</label>
+                                <input
+                                    type="text"
+                                    className="input-field"
+                                    placeholder="Enter your name"
+                                    value={formData.name}
+                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.9rem' }}>Mobile Number</label>
+                                <input
+                                    type="tel"
+                                    className="input-field"
+                                    placeholder="For reservation updates"
+                                    value={formData.phone}
+                                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                />
+                            </div>
+                        </div>
+
+                        <div style={{ background: '#F7FAFC', border: '1px solid var(--color-border)', borderRadius: '8px', overflow: 'hidden', marginBottom: '2rem' }}>
+                            <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--color-border)' }}>
+                                <div style={{ fontWeight: 700, fontSize: '1.2rem', marginBottom: '1rem', color: 'var(--color-primary)' }}>{formData.service?.name}</div>
+
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: 'var(--color-text)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                                        <CalendarIcon size={20} style={{ color: 'var(--color-text-muted)', flexShrink: 0, marginTop: '2px' }} />
+                                        <div>
+                                            <div style={{ fontWeight: 600 }}>{formData.selectedDate?.fullDateStr}</div>
+                                            <div style={{ color: 'var(--color-text-muted)' }}>At {formData.time}</div>
+                                        </div>
+                                    </div>
+
+                                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                                        <MapPin size={20} style={{ color: 'var(--color-text-muted)', flexShrink: 0, marginTop: '2px' }} />
+                                        <div>
+                                            <div style={{ fontWeight: 600 }}>{formData.locationGroup?.name}</div>
+                                            <div style={{ color: 'var(--color-text-muted)' }}>{formData.locationGroup?.zone}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style={{ padding: '1.25rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white' }}>
+                                <span style={{ fontWeight: 600, color: 'var(--color-text-muted)' }}>Total Due at Service</span>
+                                <span style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-primary)' }}>${formData.service?.price}</span>
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '1.5rem' }}>
+                            <button className="btn-secondary" onClick={handleBack}><ChevronLeft size={18} /> Back</button>
+                            <button className="btn-primary" disabled={!formData.name || !formData.phone} onClick={handleSubmit} style={{ background: 'var(--color-success)' }}>
+                                Confirm Appointment <CheckCircle size={18} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+            </div>
+
+            <style>{`
+                /* Location Cards */
+                .location-card {
+                    background: white;
+                    border: 1px solid var(--color-border);
+                    border-radius: 8px;
+                    padding: 1.25rem;
+                    cursor: pointer;
+                    text-align: left;
+                    transition: all 0.2s;
+                    width: 100%;
+                }
+                .location-card:hover { 
+                    border-color: #A0AEC0; 
+                    background: #F7FAFC;
+                }
+                .location-card.active {
+                    border-color: var(--color-primary);
+                    background: #F7FAFC;
+                    box-shadow: 0 0 0 1px var(--color-primary);
+                }
+
+                /* Time Pills */
+                .time-pill {
+                    background: #F7FAFC;
+                    border: 1px solid var(--color-border);
+                    border-radius: 4px;
+                    padding: 8px;
+                    font-size: 0.85rem;
+                    font-weight: 600;
+                    color: var(--color-text);
+                    cursor: pointer;
+                    transition: all 0.2s;
+                    width: 100%;
+                }
+                .time-pill:hover {
+                    border-color: var(--color-primary);
+                    color: var(--color-primary);
+                }
+                .time-pill.active {
+                    background: var(--color-primary);
+                    border-color: var(--color-primary);
+                    color: white;
+                }
+
+                /* Service Cards */
+                .service-card {
+                    background: white;
+                    border: 1px solid var(--color-border);
+                    border-radius: 8px;
+                    padding: 1.25rem;
+                    cursor: pointer;
+                    text-align: left;
+                    transition: all 0.2s;
+                    color: var(--color-text);
+                    width: 100%;
+                }
+                .service-card:hover { border-color: #A0AEC0; }
+                .service-card.active {
+                    border-color: var(--color-primary);
+                    background: #F7FAFC;
+                    box-shadow: 0 0 0 1px var(--color-primary);
+                }
+
+                /* Input Fields */
+                .input-field {
+                    width: 100%;
+                    padding: 12px 14px;
+                    border: 1px solid var(--color-border);
+                    border-radius: 6px;
+                    font-size: 1rem;
+                    transition: border-color 0.2s;
+                    font-family: inherit;
+                }
+                .input-field:focus {
+                    outline: none;
+                    border-color: var(--color-primary);
+                    box-shadow: 0 0 0 3px rgba(10, 37, 64, 0.1);
+                }
+            `}</style>
+        </div>
+    );
+}
